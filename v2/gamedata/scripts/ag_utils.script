@@ -1,0 +1,50 @@
+package.path = package.path .. ";.\\gamedata\\scripts\\?.lua;..\\gamedata\\scripts\\?.lua;"
+
+_G.ag_colours       = require "ag_utils.lib.colours"
+_G.ag_configs       = require "ag_utils.lib.configs"
+_G.ag_game_objects  = require "ag_utils.lib.game_objects"
+_G.ag_gizmos        = require "ag_utils.lib.gizmos"
+_G.ag_mapspots      = require "ag_utils.lib.mapspots"
+_G.ag_maths         = require "ag_utils.lib.maths"
+_G.ag_npc           = require "ag_utils.lib.npc"
+_G.ag_position      = require "ag_utils.lib.position"
+_G.ag_script_lights = require "ag_utils.lib.script_lights"
+_G.ag_smarts        = require "ag_utils.lib.smarts"
+_G.ag_sounds        = require "ag_utils.lib.sounds"
+_G.ag_strings       = require "ag_utils.lib.strings"
+_G.ag_tables        = require "ag_utils.lib.tables"
+
+function import_metatable(dest, source, pass_func)
+	-- Black magic adapted from Prof. Lander on Anomaly Discord
+	-- If you don't know what this stuff does, don't experiment with it
+	local mt = getmetatable(dest)
+	-- Get metatable from destination 
+	local old = mt.__index
+	-- Get index from metatable
+	if (old == nil) then return end
+	-- Validate that dest has valid index
+	local new = nil
+	-- Prepare replacement index based on the type of the dest index
+	if pass_func and (type(pass_func) ~= "function") then
+		pass_func = nil
+	end
+	local pass = pass_func or (
+		function(self,key)
+			local v = source[key]
+			return (v ~= nil) and v
+		end
+	)
+	if type(old) == "function" then
+		new = function(self, key)
+			--local v = source[key]
+			return pass(self, key) or old(dest, key)
+		end
+	elseif type(old) == "table" then
+		new = function(self, key)
+			--local v = source[key]
+			return pass(self, key) or old[key]
+		end      
+	end
+	-- Override the destination index with the replacement index
+	mt.__index = new
+end
