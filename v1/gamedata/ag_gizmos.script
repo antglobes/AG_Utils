@@ -1,0 +1,48 @@
+gizmos = {}
+gizmo_id = 1
+gizmo_colors ={
+    green = fcolor():set(0, 1, 0, 1),
+    red   = fcolor():set(1, 0, 0, 1),
+    blue  = fcolor():set(0, 0, 1, 1),
+    white = fcolor():set(1, 1, 1, 1),
+    black = fcolor():set(0, 0, 0, 1),
+} 
+
+function draw_line(id, color, start_pos, end_pos)
+    local line = debug_render.add_object(id, DBG_ScriptObject.line):cast_dbg_line()
+    line.color = gizmo_colors[color]
+    line.point_a = start_pos
+    line.point_b = end_pos
+    gizmos[id] = line
+    return line
+end
+
+function vis_cube(dist, height)
+    dist = dist or 5
+    height = height or dist
+    local points = ag_math.create_cuboid(dist, height)
+    for i=1, (#points/2) do
+        pr("Creating gizmo from %s to %s", vec_to_str(points[i]), vec_to_str(points[i+4]))
+        local line_v = draw_line(gizmo_id, "green", points[i], points[i+4])
+        line_v.visible = true
+        gizmo_id = gizmo_id + 1
+
+        local k = i+1 < 5 and i + 1 or 1
+        local line_b = draw_line(gizmo_id, "red", points[i], points[k])
+        line_b.visible = true
+        gizmo_id = gizmo_id + 1
+
+        local l = i+4 < 8 and i+4 + 1 or 5 
+        local line_t = draw_line(gizmo_id, "blue", points[i+4], points[l])
+        line_t.visible = true
+        gizmo_id = gizmo_id + 1
+    end
+end
+
+function stop_gizmos(kill)
+    kill = kill or false
+    for id, gizmo in pairs(gizmos) do
+        gizmo.visible = false
+        if kill then gizmos[id] = nil end
+    end
+end

@@ -1,0 +1,151 @@
+-- Converting default_rgb to colorblind safe default_rgb
+-- Sourced from https://create.roblox.com/store/asset/6219049766/rgbToColorblindRgb?assetType=Model&externalSource=www
+
+local transform_matrices = {
+	normal = {
+		R = {100, 0, 0},
+		G = {0, 100, 0},
+		B = {0, 0, 100}
+	},
+	achromatopsia = {
+		R = {29.9, 58.7, 11.4},
+		G = {29.9, 58.7, 11.4},
+		B = {29.9, 58.7, 11.4}
+	},
+	achromatomaly = {
+		R = {61.8, 32, 6.2},
+		G = {16.3, 77.5, 6.2},
+		B = {16.3, 32.0, 51.6}
+	},
+	deuteranopia =  {
+		R = {62.5, 37.5, 0},
+		G = {70, 30, 0},
+		B = {0, 30, 70}},
+	deuteranomaly = {
+		R = {80, 20, 0},
+		G = {25.833, 74.167, 0},
+		B = {0, 14.167, 85.833}
+	},
+	protanopia = {
+		R = {56.667, 43.333, 0},
+		G = {55.833, 44.167, 0},
+		B =  {0, 24.167, 75.833}},
+	protanomaly = {
+		R = {81.667, 18.333, 0},
+		G = {33.333, 66.667, 0},
+		B = {0, 12.5, 87.5}
+	},
+	tritanopia = {
+		R = {95, 5, 0},
+		G = {0, 43.333, 56.667},
+		B = {0, 47.5, 52.5}
+	},
+	tritanomaly = {
+		R = {96.667, 3.333, 0},
+		G = {0, 73.333, 26.667},
+		B = {0, 18.333, 81.667}
+	},
+}
+
+function get_transform_matrix(matrix_name)
+    return transform_matrices[matrix_name]
+end
+
+function parse_argb_param(argb)
+    local tmp = {}
+    local default_alpha = 255
+    if type(argb) == "table" then
+        for idx, val in pairs(argb) do
+            tmp[idx] = val
+        end
+
+    elseif type(argb) == "number" then
+        tmp = float2argb(argb, true)
+
+    elseif type(argb) == "string" then
+        tmp = str_explode(argb, ",")
+    end
+
+    tmp = #tmp == 3 and table_extend(tmp, {default_alpha})
+    return tmp
+end
+
+-- Original Message Thread: https://discord.com/channels/456765861953536020/463899353480691738/1115077877617135626
+-- Influenced by Ravendascendant
+-- @author Antglobes
+function float2argb(clr, as_table)
+    local argb = {
+        [1] = bit.band(bit.rshift(clr, 24), 255),
+        [2] = bit.band(bit.rshift(clr, 16), 255),
+        [3] = bit.band(bit.rshift(clr, 8), 255),
+        [4] = bit.band(clr, 255)
+    }
+    if as_table then
+        return argb
+    end
+    return GetARGB(argb[1], argb[2], argb[3], argb[4])
+end
+
+function table_extend(a, b)
+     for i=1, #b do
+         a[#a + 1] = b[i]
+      end
+     return a
+ end
+
+function convert_colour_channel(channel, matrix_entry_val)
+    return channel * matrix_entry_val / 100.0
+end
+
+--[[
+    valid rgb types:
+        table:
+        rgb = {
+            [1] = 255,
+            [2] = 185,
+            [3] = 40,
+            [4] = 290
+        }
+        float: rgb = 16820602
+        string: rgb = "255,185,40,290"
+
+    - If alpha is to be used insert it 1st index and shift right
+        - otherwise will assume that rgb is used
+    - Alpha not used in algorithim and applied after
+    - If alpha not in rgb param then default alpha of 255 (max opacity) is applied
+
+    Example Use:
+
+    local matrix_name = "achromatopsia"  -- aka colourblindness_type
+    local argb = {255, 185, 40, 290} -- Alpha, Red, Blue, Green
+    local as_table = false -- Return result as table or float (via engine function)
+
+    local argb = get_get_colourblind_argb(matrix_name, argb)
+
+    self.ui_text_wnd:SetTextColor(argb)
+    self.ui_static:SetColor(argb)
+]]
+function get_colourblind_argb(matrix_name, argb, as_table)
+    local default_argb = {1, 0, 0, 0}
+    if not argb or matrix_name then return default_argb end
+    local matrix = get_transform_matrix(matrix_name)
+    argb = parse_argb_param(argb)
+    if not argb or type(argb) ~= "table" or #argb ~= 4 then return default_argb end
+
+    local converted_channels = {
+        [1] = { convert_colour_channel(argb[2], matrix.R[1]) + convert_colour_channel(argb[2], matrix.R[2]) + convert_colour_channel(argb[2], matrix.R[3])},
+        [2] = { convert_colour_channel(argb[3], matrix.G[1]) + convert_colour_channel(argb[3], matrix.G[2]) + convert_colour_channel(argb[3], matrix.G[3])},
+        [3] = { convert_colour_channel(argb[4], matrix.B[1]) + convert_colour_channel(argb[4], matrix.B[2]) + convert_colour_channel(argb[4], matrix.B[3])},
+    }
+    converted_channels[1] = argb[1]
+
+    for idx = 2, 4 do
+		converted_channels[idx] = math.min(converted_channels[idx], 255) -- to prevent invalid ranges
+	end
+
+    if as_table then
+        return converted_channels
+    end
+    return GetARGB(unpack(converted_channels))
+end
+

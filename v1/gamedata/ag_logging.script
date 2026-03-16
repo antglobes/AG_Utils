@@ -1,0 +1,87 @@
+
+function new(caller_info)
+	return AGLog(caller_info)
+end
+
+class "AG_Log"
+function AG_Log:__init(info)
+	self.log_levels = {PLAYER=1, DEBUG=2, INFO=3, DEV=4, ERROR=5, ALL=6}
+	local file = tostring(debug.getinfo(3,"S").source)
+--	local line = tostring(debug.getinfo(3,"l").currentline)
+    file = file and string.sub(file,#file - string.find(string.reverse(file),"\\") + 2,#file - 7)
+	self.caller = file
+	self.header = info.header and info.header or "[AG Log]"
+	self.level = info.level and self.log_levels[info.level] or 3
+	self.enabled = info.enabled and info.enabled or false
+	
+end
+
+function AG_Log:SetLevel(log_level)
+	self.level = ag_maths.is_number(log_level) and log_level or self.log_levels[log_level]
+end
+
+function AG_Log:Enable(state)
+	state = state and state or not self.enabled
+	self.enabled = state 
+end
+
+function AG_Log:Log(log_level, str, ...)
+	if not self.enabled or self.log_levels[log_level] > self.level then return end
+	local header = strformat("%s | %s", self.header, self.caller)
+	self:printf(header, strformat(str, ...))
+end
+
+function AG_Log:printf(fmt, ...)
+	if not (fmt) then return end
+	local fmt = tostring(fmt)
+
+	if (select('#',...) >= 1) then
+		local i = 0
+		local p = {...}
+		local function sr(a)
+			i = i + 1
+			if (type(p[i]) == 'userdata') then
+				if (p[i].x and (p[i].y or (p[i].y and p[i].z))) then
+					return vec_to_str(p[i])
+				end
+				return 'userdata'
+			elseif (type(p[i]) == "table") then
+                return utils_data.print_table(p[i], nil, true)    
+            end
+			return tostring(p[i])
+		end
+		fmt = string.gsub(fmt,"%%s",sr)
+	end
+	if (log) then
+		log(fmt)
+		if DEV_DEBUG then
+			exec_console_cmd("flush")
+		end
+	else
+		exec_console_cmd("load ~#debug msg:"..fmt)
+	end
+end
+
+function AG_Log:player(str, ...)
+	self:Log("PLAYER", str, ...)
+end
+
+function AG_Log:debug(str, ...)
+	self:Log("DEBUG", str, ...)
+end
+
+function AG_Log:info(str, ...)
+	self:Log("INFO", str, ...)
+end
+
+function AG_Log:dev(str, ...)
+	self:Log("DEV", str, ...)
+end
+
+function AG_Log:error(str, ...)
+	self:Log("ERROR", str, ...)
+end
+
+function AG_Log:all(str, ...)
+	self:Log("ALL", str, ...)
+end

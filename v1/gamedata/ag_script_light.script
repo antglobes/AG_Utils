@@ -1,0 +1,121 @@
+--- Check if table contains a key
+---@param tbl table
+---@param key any
+---@param by_key boolean
+---@param return_value boolean
+function contains(tbl, key, by_key, return_value, return_idx)
+	if is_empty(tbl) or key == "" then return false end
+    for k, v in pairs(tbl) do
+        if by_key and k == key then
+			if return_idx then
+				return true, k
+			elseif return_value then
+				return true, v
+			else
+				return true
+			end
+        else
+            if v == key then
+                if return_value and return_idx then
+                    return true, v, k
+				elseif return_value then
+					return true, v
+				elseif return_idx then
+					return true, k
+                else
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+LANIMS = {
+    halogen_broken = "light_galogen_br_01",
+    halogen_broken_idle = "light_galogen_br_idle",
+    halogen_idle = "light_galogen_idle"
+}
+
+SCRIPT_LIGHT_FIELDS = {
+    "color", 
+    "shadow ",
+    "volumetric",
+    "volumetric_quality", 
+    "volumetric_distance",
+    "volumetric_intensity",
+    "range", 
+    "type", 
+    "lanim", 
+    "hud_mode", 
+    "enabled", 
+}
+
+local script_lights = {}
+
+function create_script_light(data)
+    local sl = {}
+    sl.pos = data["pos"]
+    sl.dir = data["dir"]
+
+    sl.light = script_light()
+    sl.light.texture = data["texture"]
+    sl.light.color = data["color"]
+    sl.light.shadow = data["shadow"]
+    sl.light.volumetric = data["volumetric"]
+    sl.light.volumetric_quality = data["volumetric_quality"]
+    sl.light.volumetric_distance = data["volumetric_distance"]
+    sl.light.volumetric_intensity = data["volumetric_intensity"]
+    sl.light.range = data["range"]
+    sl.light.type = data["type"] -- 0 direct 1 point 2 spot 3 omnipart 4 reflected
+    sl.light.lanim = data["lanim"]
+    sl.light.lanim_brightness = data["brightness"]
+    sl.light.hud_mode = data["hud_mode"]
+    sl.light.enabled = data["enabled"]
+
+    sl.light:set_position(sl.pos)
+    sl.light:set_direction(sl.dir)
+    return sl
+end
+
+function in_script_lights(id)
+    return contains(script_lights, id, true)
+end
+
+function init_script_light(id, data)
+    if in_script_lights(id) then return false end
+    local sl = create_script_light(data)
+    script_lights[id] = sl
+    return true
+end
+
+function update_script_light(id, data)
+    if in_script_lights(id) then return end
+    for k, v in pairs(data) do
+        if contains(SCRIPT_LIGHT_FIELDS, k) then
+            script_lights[id]["light"][k] = v
+        else
+            script_lights[id][k] = v
+        end
+    end
+end
+
+function remove_script_light(id)
+    if in_script_lights(id) then return end
+    script_lights[id].enabled = false
+    script_lights[id] = nil
+end
+
+function spawn_script_light(id, data)    
+    return init_script_light(id, data)   
+end
+
+function update_sl()
+    if is_empty(script_lights) then return end
+    for id, sl in pairs(script_lights) do
+        if sl.light.enabled then
+            sl.light:update()
+        end
+    end
+end
+

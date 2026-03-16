@@ -1,0 +1,50 @@
+mapspots = {}
+
+function has_mapspot(id, icon)
+    return level.map_has_object_spot(id, icon) ~= 0 and mapspots[id]
+end
+
+function add_mapspot(id, icon, text, hint, override)
+    if has_mapspot(id, icon) and override then
+        remove_mapspot(id, icon)
+    end
+
+    if not has_map_spot(id, icon) then
+        --pr("adding map spot: %s", icon)
+        level.map_add_object_spot_ser(id, icon, text)
+        mapspots[id] = icon
+    
+        if hint then
+            pr("adding map spot hint for: %s", id)
+            add_mapspot_hint(id, icon, hint)
+        end
+    end
+end
+
+function add_mapspot_hint(id, icon, hint)
+    level.map_change_spot_hint(id, icon, hint)
+end
+
+function remove_mapspot(id, icon)
+    if not has_mapspot(id, icon) then return end
+    --set_debug_level("all")
+    --pr("removing map spot %s for: %s", icon, id)
+    level.map_remove_object_spot(id, icon)
+    level.map_remove_object_spot(id, icon)
+    mapspots[id] = nil
+end
+
+function remove_all_mapspots(id)
+    for id, icon in pairs(mapspots) do
+        remove_mapspot(id, icon)
+    end
+end
+
+function update_mapspot(id, icon, text, hint, override)
+    if not mapspots[id] then return end
+    local old_icon = mapspots[id]
+    if icon~= old_icon then
+        remove_mapspot(id, old_icon)
+        add_mapspot(id, icon, text, hint, override)
+    end
+end
