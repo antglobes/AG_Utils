@@ -1,0 +1,128 @@
+---Utility Functions that focus on spawning game objects
+---Inspired by `hf_map_objects.script` from Hideout Furniture
+---Apart of `ag_utils` library
+---@author antglobes
+
+--[[
+    object_type = {inv_item=1, world_item=2, npc=4, physics=8}
+    specific_location = false, --optional: default true
+    local inv_item_args = {
+        sect = "hfg_fuse_pack_normal"
+        amount = 10
+        obj_typ = object_type.inv_item
+        npc = db.actor        
+    }
+    local world_item = {
+    
+    }
+    spawn_object(args)
+]]
+
+-- Library Imports
+ag_utils.import_metatable(this,  ag_tables)
+ag_utils.import_metatable(this,  ag_npc)
+ag_utils.import_metatable(this,  ag_position)
+ag_utils.import_metatable(this,  ag_game_objects)
+
+-- Constants
+
+
+-- Globals
+spawned_objects = {}
+id_to_spawn_id = {}
+
+-- Tables
+OBJECT_TYPES = {
+    inv_item = 1,
+    world_item = 2,
+    npc = 4,
+    physics = 8,
+}
+DEFAULT_ARGS = {
+    "sect",
+    "obj_typ"
+}
+REQUIRED_ARGS = {
+    [OBJECT_TYPES.inv_item] = {
+        "npc", 
+    },
+    [OBJECT_TYPES.world_item] = {},
+    [OBJECT_TYPES.npc] = {},
+    [OBJECT_TYPES.physics] = {},
+}
+
+function new(args)
+    return AG_Object_Spawner(args)
+end
+
+class "AG_Object_Spawner"
+function AG_Object_Spawner:__init(args)
+    if not self:ValidateArgs(args) then return end
+    self.sect = args.sect
+    self.obj_typ = args.obj_typ
+    self.specific_location = contains(args, "specific_location", true) and args.specific_location or true
+end
+
+function AG_Object_Spawner:ValidateArgs(args)
+    if not args then 
+        return false
+    end
+    if type(args) ~= "table" then
+        return false
+    end
+    -- Default args that all attempts to spawn must have
+    for _, d_arg in ipairs(DEFAULT_ARGS) do
+        if not contains(args, d_arg, true) then
+            return false
+        end
+    end
+    if not is_number(args.obj_typ) or not contains(OBJECT_TYPES, args.obj_typ) then
+        return false
+    end
+
+    -- Required args dependant on obj_typ to spawn
+     for _, r_arg in ipairs(REQUIRED_ARGS[args.obj_typ]) do
+        if not contains(args, r_arg, true) then
+            return false
+        end
+    end
+
+    if contains(args, "amount", true) and (not args.armount or args.amount and args.amount > 0) then
+        return false
+    end
+
+    if args.obj_typ ~= OBJECT_TYPES.inv_item then
+        if 
+            contains(args, "specific_location", true) and not contains(args, "location_info", true) 
+            or contains(args, "specific_location", true) and not args.specific_location and contains(args, "location_info", true)
+        then
+            return false
+        end
+    end
+    
+    if args.obj_typ == OBJECT_TYPES.inv_item then
+        local npc = args.npc
+        if not npc then
+            return false
+        end
+
+        local found_npc_type = contains(args, "npc_type", true) and args.npc_type or get_npc_type(npc)
+        local actual_npc_type = get_npc_type(npc)
+        if found_npc_type ~= actual_npc_type then
+            return false
+        end
+
+        if not IsNpc(npc, found_npc_type) then
+            return false
+        end
+    end
+
+    return true
+end
+
+
+
+
+function spawn_item(spawn_id, item_info, location_info)
+
+end
