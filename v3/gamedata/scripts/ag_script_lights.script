@@ -1,0 +1,125 @@
+ag_utils.import_metatable(this, ag_tables)
+
+
+---Utility Functions that focus on script lights
+---Apart of `ag_utils` library
+---@author antglobes
+
+cache = {}
+
+---@enum LANIMS
+LANIMS = {
+    halogen_broken = "light_galogen_br_01",
+    halogen_broken_idle = "light_galogen_br_idle",
+    halogen_idle = "light_galogen_idle"
+}
+
+---@enum SCRIPT_LIGHT_FIELDS
+SCRIPT_LIGHT_FIELDS = {
+    "color", 
+    "shadow ",
+    "volumetric",
+    "volumetric_quality", 
+    "volumetric_distance",
+    "volumetric_intensity",
+    "range", 
+    "type", 
+    "lanim", 
+    "hud_mode", 
+    "enabled", 
+}
+
+---Initalise a script light class
+---@author antglobes
+---@param data table
+---@return table<script_light | vector>
+function create_script_light(data)
+    local sl = {}
+    sl.pos = data["pos"]
+    sl.dir = data["dir"]
+
+    sl.light = script_light()
+    sl.light.texture = data["texture"]
+    sl.light.color = data["color"]
+    sl.light.shadow = data["shadow"]
+    sl.light.volumetric = data["volumetric"]
+    sl.light.volumetric_quality = data["volumetric_quality"]
+    sl.light.volumetric_distance = data["volumetric_distance"]
+    sl.light.volumetric_intensity = data["volumetric_intensity"]
+    sl.light.range = data["range"]
+    sl.light.type = data["type"] -- 0 direct 1 point 2 spot 3 omnipart 4 reflected
+    sl.light.lanim = data["lanim"]
+    sl.light.lanim_brightness = data["brightness"]
+    sl.light.hud_mode = data["hud_mode"]
+    sl.light.enabled = data["enabled"]
+
+    sl.light:set_position(sl.pos)
+    sl.light:set_direction(sl.dir)
+    return sl
+end
+
+---Check script light id is in the cache
+---@author antglobes
+---@param id number
+---@return boolean
+function in_SCRIPT_LIGHTS(id)
+    return ag_tables.contains(cache, id, true)
+end
+
+---Check script light id is in the cache
+---@author antglobes
+---@param id number
+---@param data table
+---@return boolean
+function init_script_light(id, data)
+    if in_SCRIPT_LIGHTS(id) then return false end
+    local sl = create_script_light(data)
+    cache[id] = sl
+    return true
+end
+
+---Changes the values for script_light fields
+---@author antglobes
+---@param id number
+---@param data table
+---@return boolean
+function update_script_light(id, data)
+    if in_SCRIPT_LIGHTS(id) then return end
+    for k, v in pairs(data) do
+        if ag_tables.contains(SCRIPT_LIGHT_FIELDS, k) then
+            cache[id]["light"][k] = v
+        else
+            cache[id][k] = v
+        end
+    end
+end
+
+---Removes a script light if id is in the cache
+---@author antglobes
+---@param id number
+---@return boolean
+function remove_script_light(id)
+    if in_SCRIPT_LIGHTS(id) then return end
+    cache[id].enabled = false
+    cache[id] = nil
+end
+
+---wrapper for init script light
+---@author antglobes
+---@param id number
+---@param data table
+---@return script_light
+function spawn_script_light(id, data)    
+    return init_script_light(id, data)   
+end
+
+--- Update script_light class per tick
+---@author antglobes
+function update_sl()
+    if is_empty(cache) then return end
+    for id, sl in pairs(cache) do
+        if sl.light.enabled then
+            sl.light:update()
+        end
+    end
+end

@@ -1,0 +1,87 @@
+---Utility Functions that focus on pda mapspots
+---Apart of `ag_utils` library
+---@author antglobes
+
+---Cache table to save various fields
+cache = {}
+
+---Check if mapspot exist
+---@author antglobes
+---@param id number
+---@param icon string
+---@return boolean
+function has_mapspot(id, icon)
+    return level.map_has_object_spot(id, icon) ~= 0 and cache[id]
+end
+
+---Add a mapspot to the pda
+---@author antglobes
+---@param id number
+---@param icon string
+---@param text string
+---@param hint? string
+---@param override? boolean
+function add_mapspot(id, icon, text, hint, override)
+    if has_mapspot(id, icon) and override then
+        remove_mapspot(id, icon)
+    end
+
+    if not has_map_spot(id, icon) then
+        --pr("adding map spot: %s", icon)
+        level.map_add_object_spot_ser(id, icon, text)
+        cache[id] = icon
+    
+        if hint then
+            --pr("adding map spot hint for: %s", id)
+            add_mapspot_hint(id, icon, hint)
+        end
+    end
+end
+
+---Add a hint to a mapspot
+---@author antglobes
+---@param id number
+---@param icon string
+---@param hint string
+function add_mapspot_hint(id, icon, hint)
+    level.map_change_spot_hint(id, icon, hint)
+end
+
+---Remove a mapspot from the pda
+---@author antglobes
+---@param id number
+---@param icon string
+function remove_mapspot(id, icon)
+    if not has_mapspot(id, icon) then return end
+    --set_debug_level("all")
+    --pr("removing map spot %s for: %s", icon, id)
+    level.map_remove_object_spot(id, icon)
+    level.map_remove_object_spot(id, icon)
+    cache[id] = nil
+end
+
+---Remove all mapspots from the pda
+---@author antglobes
+---@param id number
+function remove_all_mapspots(id)
+    for id, icon in pairs(cache) do
+        remove_mapspot(id, icon)
+    end
+end
+
+---Update an existing mapspot with new values
+---@author antglobes
+---@param id number
+---@param icon string
+---@param text string
+---@param hint? string
+---@param override? boolean
+function update_mapspot(id, icon, text, hint, override)
+    if not cache[id] then return end
+    local old_icon = cache[id]
+    if icon~= old_icon then
+        remove_mapspot(id, old_icon)
+        add_mapspot(id, icon, text, hint, override)
+    end
+end
+

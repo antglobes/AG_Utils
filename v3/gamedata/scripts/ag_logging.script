@@ -1,0 +1,174 @@
+
+---Utility Functions that focus on log messages
+---Apart of `ag_utils` library
+---@author antglobes
+
+ag_utils.import_metatable(this, ag_maths)
+ag_utils.import_metatable(this, ag_strings)
+ag_utils.import_metatable(this, ag_tables)
+
+---Create a new Logging class
+---@author antglobes
+---@param caller_info table
+---@return AG_Log
+function new(caller_info)
+	return AG_Log(caller_info)
+end
+
+class "AG_Log"
+function AG_Log:__init(info)
+	self.log_levels = {PLAYER=1, DEBUG=2, INFO=3, DEV=4, ERROR=5, ALL=6}
+	self.header = info.header and info.header or "[AG Log]"
+	self:SetLevel(info.level)
+	self.enabled = info.enabled and info.enabled or false
+	self.flush_tmr = 0
+end
+
+---Set the logging level
+---@author antglobes
+---@param log_level string|number
+function AG_Log:SetLevel(log_level)
+	local lvl = 3
+	
+	if 
+		is_number(log_level)
+		and contains(self.log_levels, log_level)  
+	then
+		lvl = log_level
+
+	elseif is_string(log_level) then
+		log_level = uppercase(log_level) --TODO Copy changed lib files into main
+		if contains(self.log_levels, log_level, true) then
+			lvl = self.log_levels[log_level]
+		end
+	end
+	self.level =  lvl
+end
+
+---Get the logging level
+---@author antglobes
+---@param as_string boolean
+---@return number | string
+function AG_Log:GetLevel(as_string)
+	if as_string then
+		local cond, log_level = contains(self.log_levels, self.level, nil, nil, true)
+		if cond then
+			return log_level
+		end
+	end
+	return self.level
+end
+
+---Allow/Disable logs to be printed to the console
+---@author antglobes
+---@param state boolean
+function AG_Log:Enable(state)
+	state = state and state or not self.enabled
+	self.enabled = state 
+end
+
+---Print logs to console
+---@author antglobes
+---@param log_level string|number
+---@param str string
+---@param ...? any
+function AG_Log:Log(log_level, fmt, ...)
+	if not self.enabled or log_level > self.level then return end
+	local info = debug.getinfo(3,"Sl")
+	local src = tostring(info.short_src)
+	local line = tostring(info.currentline)
+	src = string.sub(src, #src - string.find(string.reverse(src),"\\") + 2, #src)
+	local caller = strformat("[%s L#%s]", src, line)
+	local header = strformat("%s | %s", self.header, caller)
+	self:printf(header, fmt, ...)
+end
+
+function AG_Log:printf(header, fmt, ...)
+	if not (fmt) then return end
+	local fmt_type = type(fmt)
+	if contains({"string", "number", "boolean"}, fmt_type) then
+		fmt = tostring(fmt)
+	elseif fmt_type == "table" or fmt_type == 'userdata' then
+		if fmt.x or fmt.y or fmt.z then
+			fmt = vec_to_str(fmt)
+		else
+			fmt = print_table(fmt)
+		end
+	end
+
+	if (select('#',...) >= 1) then
+		local i = 0
+		local p = {...}
+		local function sr(a)
+			i = i + 1
+			if (type(p[i]) == 'userdata') then
+				if (p[i].x or p[i].y or p[i].z) then
+					return vec_to_str(p[i])
+				end
+				return 'userdata'
+			elseif (type(p[i]) == "table") then
+                return ag_tables.print_table(p[i])    
+            end
+			return tostring(p[i])
+		end
+		fmt = string.gsub(fmt,"%%s",sr)
+	end
+	fmt = strformat("%s: %s", header, fmt)
+	if (log) then
+		log(fmt)
+		if DEV_DEBUG and time_global() >= self.flush_tmr then
+			exec_console_cmd("flush")
+			self.flush_tmr = time_global() + (60 * 1000)
+		end
+	else
+		exec_console_cmd("load ~#debug msg:"..fmt)
+	end
+end
+
+---Print logs to console at PLAYER log level and lower
+---@author antglobes
+---@param str string
+---@param ...? any
+function AG_Log:player(fmt, ...)
+	self:Log(self.log_levels.PLAYER, fmt, ...)
+end
+
+---Print logs to console at DEBUG log level and lower
+---@author antglobes
+---@param fmt fmting
+---@param ...? any
+function AG_Log:debug(fmt, ...)
+	self:Log(self.log_levels.DEBUG, fmt, ...)
+end
+
+---Print logs to console at INFO log level and lower
+---@author antglobes
+---@param fmt fmting
+---@param ...? any
+function AG_Log:info(fmt, ...)
+	self:Log(self.log_levels.INFO, fmt, ...)
+end
+
+---Print logs to console at DEV log level and lower
+---@author antglobes
+---@param fmt fmting
+---@param ...? any
+function AG_Log:dev(fmt, ...)
+	self:Log(self.log_levels.DEV, fmt, ...)
+end
+
+---Print logs to console at ERROR log level and lower
+---@author antglobes
+---@param fmt fmting
+---@param ...? any
+function AG_Log:error(fmt, ...)
+	self:Log(self.log_levels.ERROR, fmt, ...)
+end
+
+---Print logs to console at ALL log level and lower
+---@author antglobes
+---@param fmt fmting
+---@param ...? any
+function AG_Log:all(fmt, ...)
+	self:Log(self.log_levels.ALL, fmt, ...)
+end
